@@ -4,6 +4,8 @@ kind: Application
 metadata:
   name: otelo11y-tempo
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   project: default
   source:
@@ -12,8 +14,19 @@ spec:
     targetRevision: "1.24.4"
     helm:
       # https://artifacthub.io/packages/helm/grafana-community/tempo
-      # values: |
-        
+      values: |
+        tempo:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 700Mi
+          persistence:
+            # ephemeral on purpose, see prometheus: no default storageclass on
+            # a fresh laptop cluster, the PVC would stay Pending
+            enabled: false
+
   destination:
     server: https://kubernetes.default.svc
     namespace: otelo11y-tempo
@@ -23,5 +36,11 @@ spec:
       enabled: true
       prune: true
       selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
     syncOptions:
       - CreateNamespace=true

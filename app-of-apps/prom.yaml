@@ -14,7 +14,11 @@ spec:
       # https://artifacthub.io/packages/helm/prometheus-community/prometheus
       values: |
         rbac:
-          create: false # dont create cluster namespaced stuff
+          # no cluster wide RBAC: service discovery and scraping of the cluster
+          # are switched off on purpose, every series arrives from the otel
+          # collector. Enabling this would only grant permissions nobody uses.
+          create: false
+
         server:
           # The otel collector is the only writer: metrics arrive via the
           # remote write receiver (prometheusremotewrite exporter) and the
@@ -23,8 +27,19 @@ spec:
             - web.enable-lifecycle
             - web.enable-remote-write-receiver
             - web.enable-otlp-receiver
-          nodeSelector:
-            kubernetes.io/arch: amd64 # prometheus does not work on arm64?
+          retention: 7d # keep in step with the loki and tempo retention
+          persistentVolume:
+            # deliberately ephemeral: a fresh laptop cluster has no default
+            # storageclass, so the chart default (true) produces a PVC that
+            # stays Pending and prometheus never starts. The simulated source
+            # re-emits, so nothing of value is lost on a pod restart.
+            enabled: false
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 800Mi
 
         scrapeConfigs: # what we scrape directly, https://prometheus.io/docs/prometheus/latest/configuration/configuration/#scrape_config
           prometheus:

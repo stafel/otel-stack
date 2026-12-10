@@ -13,16 +13,45 @@ spec:
     helm:
       # https://artifacthub.io/packages/helm/grafana-community/grafana
       values: |
+        # Throwaway course credentials, deliberately in git: every student runs
+        # their own stack and reaches grafana through a port-forward, so there
+        # is no shared secret to protect. Referencing an existingSecret here
+        # meant the pod crashlooped until somebody ran the kubectl command from
+        # the readme by hand.
         admin:
-          existingSecret: "admin"
+          user: admin
+          password: admin
+
+        # The dashboard sidecar reads ConfigMaps from this namespace, so it
+        # needs a namespaced Role. Cluster wide rights are still not needed.
         rbac:
-          create: false # dont create cluster role
+          create: true
+          namespaced: true
+
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 400Mi
+
+        persistence:
+          # ephemeral on purpose, same reason as prometheus: no default
+          # storageclass on a fresh cluster. Dashboards live in git, so a pod
+          # restart does not lose anything that matters.
+          enabled: false
+        # Off by default: a student cluster usually has no ingress controller,
+        # and an Ingress without one leaves the app out of sync forever.
+        # Reach grafana with
+        #   kubectl -n otelo11y-grafana port-forward svc/otelo11y-grafana 3000:80
+        # If your cluster does run an ingress controller, enable it:
+        # ingress:
+        #   enabled: true
+        #   ingressClassName: traefik
+        #   hosts:
+        #     - o11y.example.test
         ingress:
-          enabled: true
-          ingressClassName: traefik # we are using traefik https://doc.traefik.io/traefik-enterprise/providers/kubernetes-ingress/
-          hosts: # enter your host here
-            - o11y.maus.home.arpa
-          # tls: [] # secretName and hosts could be entered here
+          enabled: false
         
         datasources: # https://grafana.com/docs/grafana/latest/administration/provisioning/#data-sources
           datasources.yaml:
