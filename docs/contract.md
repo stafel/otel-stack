@@ -21,8 +21,10 @@ Prometheus directly.
 | health   | `...:13133`                                                                   |
 
 From a laptop use the port-forward in the readme. The collector accepts OTLP
-only: the jaeger, zipkin and self-scrape receivers are switched off, so a
-zipkin payload gets a `202` and is then dropped.
+only: the chart's jaeger, zipkin and self-scrape receivers are explicitly
+removed from the config, so a zipkin/jaeger client fails to connect instead of
+being silently accepted and then dropped. The service object still lists those
+ports (the chart renders them unconditionally); nothing listens there.
 
 Backends, for reference (the collector is preconfigured for these):
 
