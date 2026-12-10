@@ -76,16 +76,23 @@ spec:
               retry_on_failure:
                 enabled: true
 
-            # prometheusremotewrite (not the prometheus_remote_write alias)
-            # posts to Prometheus' remote write receiver. Promoting the OTel
-            # resource attributes turns service.name / k8s.* into real
-            # Prometheus labels, so queries read like
+            # posts to Prometheus' remote write receiver. The allowlist below
+            # is what turns OTel resource attributes into real Prometheus
+            # labels, so queries read like
             #   sum by (service_name) (http_server_request_count_total)
-            # instead of requiring a target_info join.
-            prometheusremotewrite:
+            # instead of requiring a target_info join. A resource attribute
+            # that is missing here is not queryable as a label - extend this
+            # list and docs/contract.md together.
+            # (resource_to_telemetry_conversion is the deprecated equivalent:
+            # it promotes every attribute, including service.instance.id)
+            prometheus_remote_write:
               endpoint: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local/api/v1/write"
-              resource_to_telemetry_conversion:
-                enabled: true
+              resource_constant_labels:
+                included:
+                  - service.name
+                  - k8s.namespace.name
+                  - k8s.pod.name
+                  - deployment.environment.name
               sending_queue:
                 enabled: true
                 queue_size: 1000
@@ -162,7 +169,7 @@ spec:
                   - memory_limiter
                   - batch
                 exporters:
-                  - prometheusremotewrite
+                  - prometheus_remote_write
 
               traces:
                 receivers:

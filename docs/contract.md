@@ -38,10 +38,13 @@ Backends, for reference (the collector is preconfigured for these):
 
 ## 2. Resource attributes (all signals)
 
-The collector runs the `prometheusremotewrite` exporter with
-`resource_to_telemetry_conversion`, so **every resource attribute becomes a
-Prometheus label** (dots replaced by underscores). Keep the set small and
-stable; anything high cardinality becomes a series explosion.
+The collector runs the `prometheus_remote_write` exporter with
+`resource_constant_labels.included`, an **allowlist** of resource attributes
+that become Prometheus labels (dots replaced by underscores). An attribute
+outside the allowlist has no label, so a query on it returns nothing: extend
+the list in `app-of-apps/otel-collector.yaml` and this table in the same
+commit. `service.name` also always lands in the `job` label. Keep the list small
+and stable; anything high cardinality becomes a series explosion.
 
 Required on every metric, log and span:
 
