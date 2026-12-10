@@ -55,12 +55,14 @@ Required on every metric, log and span:
 | `k8s.pod.name`           | `k8s_pod_name`     | `checkout-6f9c-abc` |
 | `deployment.environment.name` | `deployment_environment_name` | `dev` |
 
-`service.name` additionally lands in the Prometheus `job` label, because that is
-the exporter default. Query by `service_name`; `job` exists for `up`-style
-queries.
+Two labels are always set by the exporter, whether or not they are in the
+allowlist: `job` (from `service.name`) and `instance` (from
+`service.instance.id`). Query by `service_name`; `job` exists for `up`-style
+queries, and `instance` changes on every pod restart, which is why it must not
+be used for grouping.
 
-Do not add `service.version`, `service.instance.id` or host names: they create a
-new series per restart and make `sum by (service_name)` results jumpy.
+Do not add `service.version` or host names to the allowlist: they create a new
+series per restart and make `sum by (service_name)` results jumpy.
 
 ## 3. Metrics
 
