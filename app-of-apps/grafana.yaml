@@ -88,9 +88,166 @@ spec:
                 access: proxy
                 url: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local"
 
-        alerting: {} # https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/
+        # File provisioning for alerting: every key below is mounted as a file
+        # into /etc/grafana/provisioning/alerting.
+        # https://grafana.com/docs/grafana/latest/alerting/set-up/provisioning-alerting-resources/file-provisioning/
+        # The chart runs these values through tpl, so grafana's own
+        # {{ $labels }} / {{ $values }} templating must stay out of here.
+        alerting:
+          contactPoints.yaml:
+            apiVersion: 1
+            contactPoints:
+              - orgId: 1
+                name: course-webhook
+                receivers:
+                  - uid: course-webhook
+                    type: webhook
+                    disableResolveMessage: false
+                    settings:
+                      # tiny in-cluster sink that logs every payload, so alerts
+                      # are observable without mail or a chat account:
+                      # kubectl -n otelo11y-alert-sink logs deploy/alert-sink
+                      url: http://otelo11y-alert-sink.otelo11y-alert-sink.svc.cluster.local:8080/
+                      httpMethod: POST
 
-        notifiers: {} # https://grafana.com/docs/grafana/latest/administration/provisioning/#alerting
+          policies.yaml:
+            apiVersion: 1
+            policies:
+              - orgId: 1
+                receiver: course-webhook
+                group_by:
+                  - grafana_folder
+                  - alertname
+                group_wait: 10s
+                group_interval: 1m
+                repeat_interval: 4h
+
+          rules.yaml:
+            apiVersion: 1
+            groups:
+              - orgId: 1
+                name: course
+                folder: Course
+                interval: 1m
+                rules:
+                  - uid: course-error-ratio
+                    title: High error ratio
+                    condition: C
+                    noDataState: NoData
+                    execErrState: Error
+                    for: 2m
+                    labels:
+                      severity: warning
+                    annotations:
+                      summary: More than 5% of the requests fail.
+                      description: Sum of 5xx divided by all requests over the last 5 minutes.
+                    data:
+                      - refId: A
+                        datasourceUid: prometheus
+                        relativeTimeRange:
+                          from: 600
+                          to: 0
+                        model:
+                          editorMode: code
+                          instant: true
+                          range: false
+                          intervalMs: 1000
+                          maxDataPoints: 43200
+                          refId: A
+                          datasource:
+                            type: prometheus
+                            uid: prometheus
+                          expr: |
+                            sum(rate(http_server_request_count_total{http_response_status_code=~"5.."}[5m]))
+                            / clamp_min(sum(rate(http_server_request_count_total[5m])), 1e-9)
+                      - refId: C
+                        datasourceUid: __expr__
+                        relativeTimeRange:
+                          from: 600
+                          to: 0
+                        model:
+                          refId: C
+                          type: threshold
+                          expression: A
+                          intervalMs: 1000
+                          maxDataPoints: 43200
+                          datasource:
+                            type: __expr__
+                            uid: __expr__
+                          conditions:
+                            - evaluator:
+                                params:
+                                  - 0.05
+                                type: gt
+                              operator:
+                                type: and
+                              query:
+                                params:
+                                  - C
+                              reducer:
+                                params: []
+                                type: last
+                              type: query
+
+                  - uid: course-no-requests
+                    title: No requests are arriving
+                    condition: C
+                    noDataState: Alerting
+                    execErrState: Error
+                    for: 5m
+                    labels:
+                      severity: critical
+                    annotations:
+                      summary: The otel collector stopped delivering request metrics.
+                      description: Check the collector log first, then the simulated source.
+                    data:
+                      - refId: A
+                        datasourceUid: prometheus
+                        relativeTimeRange:
+                          from: 600
+                          to: 0
+                        model:
+                          editorMode: code
+                          instant: true
+                          range: false
+                          intervalMs: 1000
+                          maxDataPoints: 43200
+                          refId: A
+                          datasource:
+                            type: prometheus
+                            uid: prometheus
+                          expr: sum(http_server_request_count_total)
+                      - refId: C
+                        datasourceUid: __expr__
+                        relativeTimeRange:
+                          from: 600
+                          to: 0
+                        model:
+                          refId: C
+                          type: threshold
+                          expression: A
+                          intervalMs: 1000
+                          maxDataPoints: 43200
+                          datasource:
+                            type: __expr__
+                            uid: __expr__
+                          conditions:
+                            - evaluator:
+                                params:
+                                  - 1
+                                type: lt
+                              operator:
+                                type: and
+                              query:
+                                params:
+                                  - C
+                              reducer:
+                                params: []
+                                type: last
+                              type: query
+
+        # "notifiers" removed: notification channels were deleted in grafana 11
+        # and this chart ships 13.x, so the key never did anything.
 
   destination:
     server: https://kubernetes.default.svc

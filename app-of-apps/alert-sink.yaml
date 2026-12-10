@@ -1,0 +1,36 @@
+---
+# Receives the webhook notifications of the provisioned grafana alerts so that
+# firing alerts are observable without any external service.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otelo11y-alert-sink
+  namespace: argocd
+  annotations:
+    # the grafana alert contact point points at this service, give it a head start
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/stafel/otel-stack
+    targetRevision: main
+    path: manifests/alert-sink
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: otelo11y-alert-sink
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+    syncOptions:
+      - CreateNamespace=true
