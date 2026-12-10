@@ -91,14 +91,30 @@ make ui
 
 | UI | URL | Login |
 | -- | --- | ----- |
-| Grafana | http://localhost:3000 | `admin` / `admin` |
+| Grafana | http://localhost:3000 | `admin` / `admin` (`make login`) |
 | Prometheus | http://localhost:9090 | - |
 | Tempo | http://localhost:3200 | - |
 | Loki | http://localhost:3100 | - |
 
-The credentials are in `app-of-apps/grafana.yaml`. They are course credentials
-in a throwaway single-user stack, deliberately not managed as a secret: there is
-nobody to protect them from.
+**Login: `admin` / `admin`.** They are set as `adminUser`/`adminPassword` in
+`app-of-apps/grafana.yaml` - course credentials in a throwaway single-user
+stack, with nobody to protect them from. They also land in the Secret
+`otelo11y-grafana` (`admin-user`/`admin-password`); `make login` prints whichever
+values the cluster is actually using.
+
+Two gotchas worth knowing, because both waste an afternoon:
+
+- The chart key is the top level `adminUser`/`adminPassword`. The nested
+  `admin.user`/`admin.password` look plausible, are not part of this chart
+  version, and are silently ignored - the chart then generates a random password
+  with `randAlphaNum`, which Argo CD re-generates on every sync (`lookup` does
+  not resolve offline). The password you copy out of the secret is stale before
+  you paste it. `make verify` now fails the build if any render is
+  non-deterministic, so this cannot silently come back.
+- Grafana only applies the admin password when it initialises its database. The
+  stack runs without persistence, so a pod restart re-initialises it and the
+  values apply. If you changed the credentials on a running install, restart the
+  pod: `kubectl -n otelo11y-grafana rollout restart deploy/otelo11y-grafana`.
 
 Alert notifications do not go to mail or chat, they go to a small in-cluster
 sink:
@@ -198,6 +214,7 @@ make verify   # render every chart with its embedded values, lint manifests
 make arch     # every image must exist for linux/amd64 and linux/arm64
 make smoke    # end to end check against a running stack
 make ui       # port-forward the UIs
+make login    # print the grafana admin credentials from the cluster
 make uninstall
 ```
 
@@ -227,6 +244,8 @@ every Pi and Mac. Run it whenever a chart or image tag changes.
 | `ImagePullBackOff` on a Pi or Mac | the image has no arm64 build. `make arch` names it; pin a multi-arch tag |
 | Grafana host does not open | `kubectl -n otelo11y-grafana get ingress` — is there an ingress controller? Does the host resolve? Fall back to the port-forward |
 | Login bounces or redirects to a wrong host | the ingress controller is not forwarding `Host`; set `grafana.ini.server.root_url` to the ingress host |
+| `admin`/`admin` rejected | `make login` shows the values the cluster really uses. If they differ, Argo CD has not synced the current values yet |
+| Logged in before with another password | the admin password is applied at database init only; `kubectl -n otelo11y-grafana rollout restart deploy/otelo11y-grafana` |
 
 ## Repository layout
 

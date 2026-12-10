@@ -18,12 +18,17 @@ spec:
       values: |
         # Throwaway course credentials, deliberately in git: every student runs
         # their own stack and reaches grafana through a port-forward, so there
-        # is no shared secret to protect. Referencing an existingSecret here
-        # meant the pod crashlooped until somebody ran the kubectl command from
-        # the readme by hand.
-        admin:
-          user: admin
-          password: admin
+        # is no shared secret to protect.
+        #
+        # These are the TOP LEVEL adminUser/adminPassword keys, not
+        # admin.user/admin.password - the latter do not exist in this chart
+        # version and are silently ignored. When they were ignored the chart
+        # generated a random password with randAlphaNum and a helm lookup,
+        # which offline renderers (argocd) cannot resolve: every sync produced
+        # a different password, so whatever you copied out of the secret was
+        # already wrong. Setting them explicitly keeps the Secret stable.
+        adminUser: admin
+        adminPassword: admin
 
         # The dashboard sidecar reads ConfigMaps from this namespace, so it
         # needs a namespaced Role. Cluster wide rights are still not needed.

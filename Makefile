@@ -4,6 +4,7 @@
 #   make arch     check every image exists for amd64 and arm64 (needs network)
 #   make smoke    send telemetry through a running stack and assert it arrives
 #   make ui       port-forward grafana, prometheus, tempo and loki
+#   make login    print the grafana admin credentials from the cluster
 #   make install  create the app-of-apps (everything else is then synced by argocd)
 
 SHELL := /usr/bin/env bash
@@ -11,7 +12,7 @@ NAMESPACE_PREFIX ?= otelo11y-
 
 .DEFAULT_GOAL := help
 
-.PHONY: help verify arch smoke ui install uninstall
+.PHONY: help verify arch smoke ui login install uninstall
 
 help: ## show this help
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -21,6 +22,10 @@ verify: ## render all apps and lint manifests and dashboards
 
 arch: ## check that every image runs on amd64 and arm64 (Debian/Pi/Apple)
 	./scripts/check-arch.py
+
+login: ## print the grafana admin credentials that the cluster actually uses
+	@printf 'user:     %s\n' "$$(kubectl -n $(NAMESPACE_PREFIX)grafana get secret $(NAMESPACE_PREFIX)grafana -o jsonpath='{.data.admin-user}' 2>/dev/null | base64 -d)"
+	@printf 'password: %s\n' "$$(kubectl -n $(NAMESPACE_PREFIX)grafana get secret $(NAMESPACE_PREFIX)grafana -o jsonpath='{.data.admin-password}' 2>/dev/null | base64 -d)"
 
 smoke: ## end to end check against a running stack
 	./scripts/smoke-test.sh

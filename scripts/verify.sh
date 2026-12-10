@@ -68,6 +68,19 @@ PY
     continue
   fi
 
+  # Non-deterministic renders are a trap: randAlphaNum (or a helm lookup that
+  # argocd cannot resolve offline) produces a new value on every sync. That is
+  # how the grafana admin password became a moving target - whatever you copied
+  # out of the secret was already stale. Render twice and require byte equality.
+  if ! helm template "${name}" "${chart_ref}" --version "${rev}" \
+        --namespace "$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["spec"]["destination"]["namespace"])' "${app}")" \
+        -f "${values}" > "${OUT_DIR}/${name}.rerender.yaml" 2>/dev/null \
+     || ! cmp -s "${rendered}" "${OUT_DIR}/${name}.rerender.yaml"; then
+    echo "FAIL ${name}: render is not deterministic (random/lookup generated value?)" >&2
+    echo "     diff:  helm template ... | diff - ${rendered}" >&2
+    rc=1
+  fi
+
   # chart schema / workload sanity: the render must contain at least one workload
   if ! grep -qE '^kind: (Deployment|StatefulSet|DaemonSet)$' "${rendered}"; then
     echo "FAIL ${name}: render contains no workload" >&2
