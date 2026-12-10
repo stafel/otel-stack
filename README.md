@@ -27,7 +27,27 @@ in the sense that no workloads have reported yet.
 | Argo CD | this repo is an app-of-apps | `kubectl -n argocd get pods` |
 | Helm 3.14+ | used by `make verify` | `helm version` |
 | python3 (+ PyYAML) | used by the scripts | `python3 -c 'import yaml'` |
-| ~2 GB of free memory | the five workloads, with limits set | |
+| ~2 GB of free memory (4 GB for a Pi) | the five workloads, with limits set | `kubectl top nodes` |
+
+### Supported platforms
+
+Everything runs on **linux/amd64** and **linux/arm64**: Debian/Ubuntu laptops and
+WSL (amd64), Raspberry Pi 4/5 and Apple Silicon Macs via docker-desktop, kind or
+minikube (arm64). No `nodeSelector` pins an architecture.
+
+Two hardware notes:
+
+- **Raspberry Pi needs a 64-bit OS** (Raspberry Pi OS 64-bit or Ubuntu for Pi).
+  Tempo publishes no 32-bit ARM image, so a 32-bit userspace cannot run it.
+- 4 GB of RAM is comfortable. The workloads request 928 MiB together and are
+  capped at 2.5 GiB, so a 2 GB board will get the backends OOM-killed under
+  load; 4 GB or more is the sensible minimum for a Pi.
+
+Verify for your machine before installing:
+
+```bash
+make arch     # every image must exist for linux/amd64 and linux/arm64
+```
 
 An ingress controller is only needed if you want to reach Grafana by hostname
 (see below); the port-forward works without one. No StorageClass and no
@@ -175,6 +195,7 @@ that the chart runs those values through Helm's `tpl`, so Grafana's own
 ```bash
 make verify   # render every chart with its embedded values, lint manifests
               # and dashboards, no cluster required
+make arch     # every image must exist for linux/amd64 and linux/arm64
 make smoke    # end to end check against a running stack
 make ui       # port-forward the UIs
 make uninstall
@@ -182,8 +203,16 @@ make uninstall
 
 `make verify` is the cheap gate: it renders each Application exactly as Argo CD
 would and fails on chart errors, endpoints without a scheme, unlabelled
-dashboards and PVCs without a storage class. It catches the class of mistake
-that Argo CD reports as `Synced / Healthy` while a pipeline is dead.
+dashboards, unroutable ingresses and PVCs without a storage class. It catches the
+class of mistake that Argo CD reports as `Synced / Healthy` while a pipeline is
+dead.
+
+`make arch` covers what a render cannot: whether the images exist for the CPU you
+are on. It asks the registries for the platform list of every image the stack
+runs and fails if one lacks `linux/amd64` or `linux/arm64`. This is not
+hypothetical - the prometheus chart defaulted to a config-reloader tag that was
+published for amd64 only, which put the Prometheus pod into `ImagePullBackOff` on
+every Pi and Mac. Run it whenever a chart or image tag changes.
 
 ## Troubleshooting
 
@@ -195,6 +224,7 @@ that Argo CD reports as `Synced / Healthy` while a pipeline is dead.
 | Collector logs exporter errors | the backend pods may not be ready yet; the queue retries, re-run `make smoke` |
 | Alert never fires | check `kubectl -n otelo11y-grafana port-forward svc/otelo11y-grafana 3000:80`, then *Alerting → Alert rules* for the evaluation state |
 | `Application` stuck out of sync | `kubectl -n argocd describe application <name>`; the collector and grafana wait for the backends by sync wave |
+| `ImagePullBackOff` on a Pi or Mac | the image has no arm64 build. `make arch` names it; pin a multi-arch tag |
 | Grafana host does not open | `kubectl -n otelo11y-grafana get ingress` — is there an ingress controller? Does the host resolve? Fall back to the port-forward |
 | Login bounces or redirects to a wrong host | the ingress controller is not forwarding `Host`; set `grafana.ini.server.root_url` to the ingress host |
 
@@ -210,5 +240,6 @@ manifests/
   alert-sink/             webhook receiver for alert notifications
 docs/contract.md          telemetry contract: names, labels, ports, retention
 scripts/verify.sh         render + lint, no cluster needed
+scripts/check-arch.py     image platform check (amd64/arm64)
 scripts/smoke-test.sh     end to end delivery check
 ```

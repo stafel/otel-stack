@@ -1,6 +1,7 @@
 # Developer entry points for the observability stack.
 #
 #   make verify   render the charts and lint the manifests (no cluster needed)
+#   make arch     check every image exists for amd64 and arm64 (needs network)
 #   make smoke    send telemetry through a running stack and assert it arrives
 #   make ui       port-forward grafana, prometheus, tempo and loki
 #   make install  create the app-of-apps (everything else is then synced by argocd)
@@ -10,13 +11,16 @@ NAMESPACE_PREFIX ?= otelo11y-
 
 .DEFAULT_GOAL := help
 
-.PHONY: help verify smoke ui install uninstall
+.PHONY: help verify arch smoke ui install uninstall
 
 help: ## show this help
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
 verify: ## render all apps and lint manifests and dashboards
 	./scripts/verify.sh
+
+arch: ## check that every image runs on amd64 and arm64 (Debian/Pi/Apple)
+	./scripts/check-arch.py
 
 smoke: ## end to end check against a running stack
 	./scripts/smoke-test.sh

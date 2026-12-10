@@ -4,7 +4,10 @@
 # of bug that Argo CD happily reports as "Synced / Healthy" while a component is
 # actually broken (wrong endpoint, missing port, chart schema violation).
 #
-# Usage: ./scripts/verify.sh [--diff]
+# What this cannot see is whether an image exists for the local CPU. That needs
+# registry access and lives in `make arch` (scripts/check-arch.py).
+#
+# Usage: ./scripts/verify.sh
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -219,7 +222,7 @@ else
 fi
 
 if [ "${rc}" -eq 0 ]; then
-  echo "verify: OK"
+  echo "verify: OK   (run 'make arch' to check image architectures)"
 else
   echo "verify: FAILED" >&2
 fi

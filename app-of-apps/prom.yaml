@@ -40,9 +40,11 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
+              memory: 192Mi
+            # sized for a course dataset, not for a production tsdb: the sum of
+            # limits has to stay inside a 4 GB Raspberry Pi
             limits:
-              memory: 800Mi
+              memory: 512Mi
 
         scrapeConfigs: # what we scrape directly, https://prometheus.io/docs/prometheus/latest/configuration/configuration/#scrape_config
           prometheus:
@@ -65,6 +67,25 @@ spec:
             enabled: false
           kubernetes-pods-slow:
             enabled: false
+
+        # The sidecar that reloads prometheus when its configmap changes.
+        # The chart default (v0.95.1) was published for linux/amd64 only, so it
+        # sits in ImagePullBackOff on a Raspberry Pi or an Apple Silicon
+        # machine and takes the whole pod down with it. v0.95.2 is multi-arch
+        # (amd64, arm64, arm/v7). Drop this pin once the chart default is
+        # multi-arch again: `make arch` reports it.
+        configmapReload:
+          prometheus:
+            enabled: true
+            image:
+              repository: quay.io/prometheus-operator/prometheus-config-reloader
+              tag: v0.95.2
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 64Mi
 
         # the node exporter daemonset is deployed by the chart but nothing
         # scrapes it (cluster scraping is off by design). It would only burn

@@ -38,9 +38,9 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
+              memory: 192Mi
             limits:
-              memory: 700Mi
+              memory: 512Mi
 
         persistence:
           # ephemeral on purpose, see prometheus: no default storageclass on a
