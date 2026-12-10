@@ -117,12 +117,26 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(otelcol_exporter_send_failed_spans_total[5m]))",
+              "expr": "sum(increase(otelcol_exporter_send_failed_spans_total[5m])) or vector(0)",
               "legendFormat": "__auto"
             }
           ],
           "fieldConfig": {
-            "defaults": {},
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
             "overrides": []
           },
           "options": {
@@ -139,7 +153,7 @@ data:
         {
           "id": 4,
           "type": "timeseries",
-          "title": "Collector: exported vs failed spans/s",
+          "title": "Collector: exported spans/s",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -155,6 +169,40 @@ data:
               "refId": "A",
               "expr": "sum(rate(otelcol_exporter_sent_spans_total[5m]))",
               "legendFormat": "sent"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "cps"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Collector: accepted spans/s at the receiver",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 13
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(otelcol_receiver_accepted_spans_total[5m]))",
+              "legendFormat": "accepted"
             }
           ],
           "fieldConfig": {

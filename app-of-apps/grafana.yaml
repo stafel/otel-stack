@@ -4,6 +4,9 @@ kind: Application
 metadata:
   name: otelo11y-grafana
   namespace: argocd
+  annotations:
+    # last: its datasources point at every backend
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   project: default
   source:

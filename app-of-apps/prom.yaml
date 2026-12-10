@@ -4,6 +4,9 @@ kind: Application
 metadata:
   name: otelo11y-prometheus
   namespace: argocd
+  annotations:
+    # backends first
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   project: default
   source:
@@ -62,6 +65,12 @@ spec:
             enabled: false
           kubernetes-pods-slow:
             enabled: false
+
+        # the node exporter daemonset is deployed by the chart but nothing
+        # scrapes it (cluster scraping is off by design). It would only burn
+        # cpu and memory on every student laptop.
+        prometheus-node-exporter:
+          enabled: false
 
         alertmanager:
           enabled: false

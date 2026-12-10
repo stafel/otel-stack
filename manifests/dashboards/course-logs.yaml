@@ -44,7 +44,7 @@ data:
             "definition": "label_values({service_name=~\".+\"}, service_name)",
             "includeAll": true,
             "multi": true,
-            "allValue": ".*",
+            "allValue": ".+",
             "refresh": 2,
             "current": {},
             "options": []
@@ -64,7 +64,7 @@ data:
             "definition": "label_values({service_name=~\"$service\"} | detected_level != \"\", detected_level)",
             "includeAll": true,
             "multi": true,
-            "allValue": ".*",
+            "allValue": ".+",
             "refresh": 2,
             "current": {},
             "options": []

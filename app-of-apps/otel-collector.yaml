@@ -4,6 +4,9 @@ kind: Application
 metadata:
   name: otelo11y-otel-collector
   namespace: argocd
+  annotations:
+    # needs tempo/loki/prometheus to exist, grafana needs its metrics
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   project: default
   source:
@@ -39,6 +42,10 @@ spec:
           #   debug: {verbosity: basic}
           # here and append it to the exporters list of one pipeline.
           exporters:
+            # the chart injects a debug exporter; it is in no pipeline, so it
+            # would only trigger a "not used in any pipeline" warning
+            debug: null
+
             # OTLP/HTTP needs a scheme and the port of the tempo otlp-http
             # service port (4318). Without them the exporter fails with
             # 'unsupported protocol scheme ""' and retries forever.
@@ -46,6 +53,13 @@ spec:
               endpoint: "http://otelo11y-tempo.otelo11y-tempo.svc.cluster.local:4318"
               tls:
                 insecure: true
+              # buffer and retry instead of dropping data when the backend
+              # restarts; the collector acknowledged the client already
+              sending_queue:
+                enabled: true
+                queue_size: 1000
+              retry_on_failure:
+                enabled: true
 
             # loki's OTLP endpoint is /otlp on the http port, the exporter
             # appends /v1/logs. Resource attributes become loki stream labels
@@ -55,6 +69,13 @@ spec:
               endpoint: "http://otelo11y-loki.otelo11y-loki.svc.cluster.local:3100/otlp"
               tls:
                 insecure: true
+              # buffer and retry instead of dropping data when the backend
+              # restarts; the collector acknowledged the client already
+              sending_queue:
+                enabled: true
+                queue_size: 1000
+              retry_on_failure:
+                enabled: true
 
             # prometheusremotewrite (not the prometheus_remote_write alias)
             # posts to Prometheus' remote write receiver. Promoting the OTel
@@ -65,6 +86,11 @@ spec:
             prometheusremotewrite:
               endpoint: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local/api/v1/write"
               resource_to_telemetry_conversion:
+                enabled: true
+              sending_queue:
+                enabled: true
+                queue_size: 1000
+              retry_on_failure:
                 enabled: true
 
           extensions:
@@ -86,6 +112,13 @@ spec:
               spike_limit_percentage: 25
 
           receivers:
+            # The chart adds jaeger, zipkin and a self-scrape prometheus
+            # receiver to the rendered config. None of them is in a pipeline,
+            # so they only accept data that is then dropped while the client
+            # gets a happy 2xx. null removes them from the merged values.
+            jaeger: null
+            zipkin: null
+            prometheus: null
             otlp:
               protocols:
                 grpc:
@@ -99,7 +132,12 @@ spec:
 
             telemetry:
               metrics:
-                level: normal          # none | basic | normal | detailed
+                # detailed, not normal: at 'normal' the per signal exporter
+                # counters (otelcol_exporter_sent_spans_total, ...) are not
+                # exported at all, which leaves the stack health dashboard
+                # empty. The extra series are cheap at course volumes and are
+                # what makes "is my data actually flowing" answerable.
+                level: detailed        # none | basic | normal | detailed
                 readers:
                   - periodic: # this sets the own metrics to push
                       interval: 60000   # push every 60s

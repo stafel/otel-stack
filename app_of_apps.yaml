@@ -1,5 +1,11 @@
 ---
-# https://kubespec.dev/argo-cd/argoproj.io/v1alpha1/Application
+# The app-of-apps pattern: this single Application syncs the Applications in
+# app-of-apps/, and argocd does the rest.
+# https://argo-cd.readthedocs.io/en/latest/operator-manual/cluster-bootstrapping/
+#
+# Students fork this repository and change repoURL (and targetRevision) to their
+# own fork. Do not leave targetRevision empty: it makes the stack track a
+# moving branch head, so two students can end up with different versions.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -9,16 +15,26 @@ spec:
   project: default
   source:
     repoURL: https://github.com/stafel/otel-stack
+    targetRevision: main
     path: app-of-apps
 
   destination:
     server: https://kubernetes.default.svc
     namespace: o11y-app-of-apps
-  
+
   syncPolicy:
     automated:
       enabled: true
       prune: true
       selfHeal: true
+    # backends take a moment to become ready on a cold cluster; without a
+    # retry policy the applications stay in a failed state until somebody
+    # clicks refresh
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
     syncOptions:
       - CreateNamespace=true

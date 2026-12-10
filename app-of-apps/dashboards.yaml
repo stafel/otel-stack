@@ -9,7 +9,7 @@ metadata:
   namespace: argocd
   annotations:
     # needs the grafana namespace and the sidecar that watches it
-    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   project: default
   source:

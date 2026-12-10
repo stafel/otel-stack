@@ -44,7 +44,7 @@ data:
             "definition": "label_values(http_server_request_count_total, service_name)",
             "includeAll": true,
             "multi": true,
-            "allValue": ".*",
+            "allValue": ".+",
             "refresh": 2,
             "current": {},
             "options": []
@@ -182,7 +182,7 @@ data:
         {
           "id": 4,
           "type": "stat",
-          "title": "Traces/s",
+          "title": "Spans/s exported",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
