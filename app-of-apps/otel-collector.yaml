@@ -26,8 +26,13 @@ spec:
             debug:
               verbosity: detailed
 
+            # OTLP/HTTP needs a scheme and the port of the tempo otlp-http
+            # service port (4318). Without them the exporter fails with
+            # 'unsupported protocol scheme ""' and retries forever.
             otlp_http/tempo:
-              endpoint: "otelo11y-tempo.otelo11y-tempo.svc.cluster.local"
+              endpoint: "http://otelo11y-tempo.otelo11y-tempo.svc.cluster.local:4318"
+              tls:
+                insecure: true
 
             prometheus_remote_write:
               http:
