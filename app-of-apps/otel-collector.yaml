@@ -22,15 +22,26 @@ spec:
 
         config: # https://opentelemetry.io/docs/collector/configuration/#basics
 
+          # No debug exporter: every pipeline below has a real backend, and
+          # the debug exporter at the chart default 'detailed' logs every
+          # record it forwards. For ad-hoc debugging add
+          #   debug: {verbosity: basic}
+          # here and append it to the exporters list of one pipeline.
           exporters:
-            debug:
-              verbosity: detailed
-
             # OTLP/HTTP needs a scheme and the port of the tempo otlp-http
             # service port (4318). Without them the exporter fails with
             # 'unsupported protocol scheme ""' and retries forever.
             otlp_http/tempo:
               endpoint: "http://otelo11y-tempo.otelo11y-tempo.svc.cluster.local:4318"
+              tls:
+                insecure: true
+
+            # loki's OTLP endpoint is /otlp on the http port, the exporter
+            # appends /v1/logs. Resource attributes become loki stream labels
+            # (service_name, k8s_namespace_name, ...) and trace_id/span_id are
+            # kept as structured metadata.
+            otlp_http/loki:
+              endpoint: "http://otelo11y-loki.otelo11y-loki.svc.cluster.local:3100/otlp"
               tls:
                 insecure: true
 
@@ -94,7 +105,7 @@ spec:
                   - memory_limiter
                   - batch
                 exporters:
-                  - debug
+                  - otlp_http/loki
 
               metrics:
                 receivers:
@@ -103,7 +114,6 @@ spec:
                   - memory_limiter
                   - batch
                 exporters:
-                  - debug
                   - prometheusremotewrite
 
               traces:
@@ -113,7 +123,6 @@ spec:
                   - memory_limiter
                   - batch
                 exporters:
-                  - debug
                   - otlp_http/tempo
                 
 

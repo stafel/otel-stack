@@ -1,0 +1,110 @@
+---
+# The loki chart does not render on its own defaults: it expects an object
+# store (s3/gcs) and a distributed deployment. The values below reduce it to a
+# laptop sized single binary that keeps its data on a local filesystem.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otelo11y-loki
+  namespace: argocd
+  annotations:
+    # backends first, the collector has exporters that point at them, grafana
+    # is last because its datasources point at every backend
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/grafana-community/helm-charts
+    chart: loki
+    targetRevision: "22.0.0"
+    helm:
+      # https://artifacthub.io/packages/helm/grafana-community/loki
+      values: |
+        deploymentMode: Monolithic
+
+        loki:
+          # single tenant, no X-Scope-OrgID header needed by the collector
+          auth_enabled: false
+
+          commonConfig:
+            replication_factor: 1
+
+          storage:
+            type: filesystem
+
+          # tsdb/v13 is required for OTLP ingestion: it is the first schema
+          # version that supports structured metadata, which is where loki
+          # stores the trace_id/span_id that come with every OTLP log record.
+          schemaConfig:
+            configs:
+              - from: "2024-04-01"
+                store: tsdb
+                object_store: filesystem
+                schema: v13
+                index:
+                  prefix: index_
+                  period: 24h
+          useTestSchema: false
+
+          limits_config:
+            retention_period: 168h
+
+          compactor:
+            retention_enabled: true
+            # loki refuses to start with retention enabled unless a delete
+            # request store is configured ("invalid compactor config")
+            delete_request_store: filesystem
+
+        singleBinary:
+          replicas: 1
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 600Mi
+          persistence:
+            # deliberately ephemeral: a fresh cluster has no default
+            # storageclass, so a PVC would stay Pending and loki never starts
+            enabled: false
+
+        # the simple scalable components must be scaled to zero,
+        # otherwise the chart refuses to render
+        write:
+          replicas: 0
+        read:
+          replicas: 0
+        backend:
+          replicas: 0
+
+        # everything below is optional machinery that only costs memory on a
+        # laptop: memcached caches, the canary daemonset, the nginx gateway
+        # and the helm test pods
+        chunksCache:
+          enabled: false
+        resultsCache:
+          enabled: false
+        lokiCanary:
+          enabled: false
+        test:
+          enabled: false
+        gateway:
+          enabled: false
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: otelo11y-loki
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+    syncOptions:
+      - CreateNamespace=true

@@ -28,6 +28,12 @@ spec:
           datasources.yaml:
             apiVersion: 1
             datasources:
+              - name: loki
+                type: loki
+                uid: loki
+                access: proxy
+                url: "http://otelo11y-loki.otelo11y-loki.svc.cluster.local:3100"
+
               - name: tempo
                 type: tempo
                 uid: tempo
