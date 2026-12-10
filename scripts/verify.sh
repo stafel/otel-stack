@@ -131,7 +131,49 @@ if seen == 0:
 print(f"OK   {seen} dashboard(s) validated")
 PY
 
-# --- 4. exporter endpoints must carry a scheme ------------------------------
+# --- 4. ingress rules must be routable --------------------------------------
+# An Ingress without a class or without hosts renders fine, applies fine, and
+# then never routes: same failure mode as the exporter bugs, just for http.
+python3 - "${OUT_DIR}" <<'PY' || rc=1
+import os, re, sys, yaml
+
+out = sys.argv[1]
+HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
+failed = False
+for name in sorted(os.listdir(out)):
+    if not name.endswith(".rendered.yaml"):
+        continue
+    for doc in yaml.safe_load_all(open(os.path.join(out, name))):
+        if not doc or doc.get("kind") != "Ingress":
+            continue
+        spec = doc.get("spec") or {}
+        ident = f"{name}: Ingress/{doc['metadata'].get('name')}"
+        if not spec.get("ingressClassName"):
+            print(f"FAIL {ident} has no ingressClassName", file=sys.stderr)
+            failed = True
+        rules = spec.get("rules") or []
+        if not rules:
+            print(f"FAIL {ident} has no rules/hosts", file=sys.stderr)
+            failed = True
+        for rule in rules:
+            host = rule.get("host")
+            if not host:
+                print(f"FAIL {ident} rule without host", file=sys.stderr)
+                failed = True
+            elif not HOST_RE.match(host):
+                print(f"FAIL {ident} host '{host}' is not a valid lowercase DNS name",
+                      file=sys.stderr)
+                failed = True
+            for path in (rule.get("http") or {}).get("paths") or []:
+                if not path.get("pathType"):
+                    print(f"FAIL {ident} path {path.get('path')} has no pathType",
+                          file=sys.stderr)
+                    failed = True
+print("OK   ingress rules validated")
+sys.exit(1 if failed else 0)
+PY
+
+# --- 5. exporter endpoints must carry a scheme ------------------------------
 # An otlphttp endpoint without http:// renders fine, passes kubeconform, and
 # only fails at runtime with 'unsupported protocol scheme ""'.
 python3 - "${OUT_DIR}" <<'PY' || rc=1
@@ -167,7 +209,7 @@ for name in os.listdir(out):
 sys.exit(1 if failed else 0)
 PY
 
-# --- 5. optional strict validation when kubeconform is installed -----------
+# --- 6. optional strict validation when kubeconform is installed -----------
 if command -v kubeconform >/dev/null; then
   for rendered in "${OUT_DIR}"/*.rendered.yaml; do
     kubeconform -strict -summary -ignore-missing-schemas "${rendered}" || rc=1

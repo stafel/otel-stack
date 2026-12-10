@@ -56,18 +56,29 @@ spec:
           # storageclass on a fresh cluster. Dashboards live in git, so a pod
           # restart does not lose anything that matters.
           enabled: false
-        # Off by default: a student cluster usually has no ingress controller,
-        # and an Ingress without one leaves the app out of sync forever.
-        # Reach grafana with
-        #   kubectl -n otelo11y-grafana port-forward svc/otelo11y-grafana 3000:80
-        # If your cluster does run an ingress controller, enable it:
-        # ingress:
-        #   enabled: true
-        #   ingressClassName: traefik
-        #   hosts:
-        #     - o11y.example.test
+        # The ingress needs an ingress controller in the cluster (traefik here:
+        # https://doc.traefik.io/traefik/providers/kubernetes-ingress/). Without
+        # one the Ingress object is still created and the app stays synced, it
+        # simply never routes, so use the port-forward fallback below until the
+        # host resolves.
+        #
+        # Set the host for your environment and add it to /etc/hosts pointing at
+        # the ingress controller address. pathType defaults to Prefix.
         ingress:
-          enabled: false
+          enabled: true
+          ingressClassName: traefik
+          hosts:
+            - o11y.maus.home.arpa
+          # tls: [] # secretName and hosts could be entered here
+        #
+        # No ingress controller, or the host does not resolve? Then:
+        #   kubectl -n otelo11y-grafana port-forward svc/otelo11y-grafana 3000:80
+        # and open http://localhost:3000
+        #
+        # server.root_url is deliberately not pinned to the host above: it would
+        # have to be kept in sync with it, and grafana already derives the
+        # redirect from the request host. If your controller does not forward
+        # the Host header, set it under grafana.ini.server.root_url.
 
         # Each datasource is wired to the other two, so a student can start at
         # a metric, jump to the trace that produced it and from there to the

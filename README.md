@@ -29,10 +29,11 @@ in the sense that no workloads have reported yet.
 | python3 (+ PyYAML) | used by the scripts | `python3 -c 'import yaml'` |
 | ~2 GB of free memory | the five workloads, with limits set | |
 
-No ingress controller, no StorageClass and no mail/Slack account are needed, by
-design. All persistent volumes are switched off: a fresh cluster has no default
-StorageClass, a Pending PVC would keep a pod from ever starting, and the
-simulated source re-emits its data anyway.
+An ingress controller is only needed if you want to reach Grafana by hostname
+(see below); the port-forward works without one. No StorageClass and no
+mail/Slack account are needed, by design. All persistent volumes are switched
+off: a fresh cluster has no default StorageClass, a Pending PVC would keep a pod
+from ever starting, and the simulated source re-emits its data anyway.
 
 ## Install
 
@@ -86,10 +87,29 @@ sink:
 kubectl -n otelo11y-alert-sink logs -f deploy/alert-sink
 ```
 
+### Grafana via ingress
+
+Grafana also ships an Ingress (`traefik` ingress class, host
+`o11y.maus.home.arpa` in `app-of-apps/grafana.yaml`). Set the host for your
+environment, point it at the ingress controller in `/etc/hosts`, and open
+`http://<host>`:
+
+```bash
+kubectl -n otelo11y-grafana get ingress otelo11y-grafana
+```
+
+This is the only component with an ingress. Telemetry stays inside the cluster
+and is reached with a port-forward, so the OTLP ports are not exposed. Without
+an ingress controller the Ingress object is created but never routes - use the
+port-forward until the host resolves. Also note that the ingress host is not
+pinned as `server.root_url`: if your controller does not forward the `Host`
+header, login redirects break and you should set `grafana.ini.server.root_url`
+to the same host.
+
 ## Sending telemetry
 
-The collector is the only ingress. Send OTLP to `:4317` (gRPC) or `:4318`
-(HTTP). To reach it from a laptop:
+The collector is the only way telemetry enters the stack. Send OTLP to `:4317`
+(gRPC) or `:4318` (HTTP). To reach it from a laptop:
 
 ```bash
 kubectl -n otelo11y-otel-collector port-forward \
@@ -175,6 +195,8 @@ that Argo CD reports as `Synced / Healthy` while a pipeline is dead.
 | Collector logs exporter errors | the backend pods may not be ready yet; the queue retries, re-run `make smoke` |
 | Alert never fires | check `kubectl -n otelo11y-grafana port-forward svc/otelo11y-grafana 3000:80`, then *Alerting → Alert rules* for the evaluation state |
 | `Application` stuck out of sync | `kubectl -n argocd describe application <name>`; the collector and grafana wait for the backends by sync wave |
+| Grafana host does not open | `kubectl -n otelo11y-grafana get ingress` — is there an ingress controller? Does the host resolve? Fall back to the port-forward |
+| Login bounces or redirects to a wrong host | the ingress controller is not forwarding `Host`; set `grafana.ini.server.root_url` to the ingress host |
 
 ## Repository layout
 
