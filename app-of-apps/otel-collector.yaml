@@ -34,9 +34,16 @@ spec:
               tls:
                 insecure: true
 
-            prometheus_remote_write:
-              http:
-                endpoint: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local/api/v1/write"
+            # prometheusremotewrite (not the prometheus_remote_write alias)
+            # posts to Prometheus' remote write receiver. Promoting the OTel
+            # resource attributes turns service.name / k8s.* into real
+            # Prometheus labels, so queries read like
+            #   sum by (service_name) (http_server_request_count_total)
+            # instead of requiring a target_info join.
+            prometheusremotewrite:
+              endpoint: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local/api/v1/write"
+              resource_to_telemetry_conversion:
+                enabled: true
 
           extensions:
             # The health_check extension is mandatory for this chart.
@@ -97,7 +104,7 @@ spec:
                   - batch
                 exporters:
                   - debug
-                  - prometheus_remote_write
+                  - prometheusremotewrite
 
               traces:
                 receivers:
