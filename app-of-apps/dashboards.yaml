@@ -1,0 +1,37 @@
+---
+# Dashboards are plain ConfigMaps in manifests/dashboards. The grafana
+# dashboard sidecar watches for them, so committing a dashboard json is enough
+# to have it appear in the UI (and deleting the ConfigMap removes it again).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otelo11y-dashboards
+  namespace: argocd
+  annotations:
+    # needs the grafana namespace and the sidecar that watches it
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/stafel/otel-stack
+    targetRevision: main
+    path: manifests/dashboards
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: otelo11y-grafana
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+    syncOptions:
+      - CreateNamespace=true

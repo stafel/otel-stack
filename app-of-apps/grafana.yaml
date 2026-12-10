@@ -28,6 +28,19 @@ spec:
           create: true
           namespaced: true
 
+        # Dashboards are shipped as ConfigMaps (see manifests/dashboards) and
+        # picked up by the k8s-sidecar. This is the loop students use: export
+        # the dashboard from the UI as json, drop it into a ConfigMap, commit.
+        sidecar:
+          dashboards:
+            enabled: true
+            label: grafana_dashboard
+            labelValue: "1"
+            folderAnnotation: grafana_folder
+            provider:
+              # fallback folder for dashboards without the grafana_folder annotation
+              folder: Course
+
         resources:
           requests:
             cpu: 100m

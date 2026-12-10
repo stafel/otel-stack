@@ -20,6 +20,19 @@ rc=0
 # --- 1. every helm based app must render ------------------------------------
 while IFS= read -r app; do
   name="$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["metadata"]["name"])' "${app}")"
+
+  # git-path applications (plain manifests) are validated in steps 2 and 3
+  if ! python3 -c 'import sys,yaml; sys.exit(0 if "chart" in yaml.safe_load(open(sys.argv[1]))["spec"]["source"] else 1)' "${app}"; then
+    path="$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["spec"]["source"].get("path",""))' "${app}")"
+    if [ -d "${REPO_ROOT}/${path}" ]; then
+      echo "PATH   ${name} (${path})"
+    else
+      echo "FAIL ${name}: source path ${path} does not exist" >&2
+      rc=1
+    fi
+    continue
+  fi
+
   values="${OUT_DIR}/${name}.values.yaml"
   rendered="${OUT_DIR}/${name}.rendered.yaml"
 
