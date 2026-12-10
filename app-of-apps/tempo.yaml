@@ -11,21 +11,41 @@ spec:
   source:
     repoURL: ghcr.io/grafana-community/helm-charts
     chart: tempo
-    targetRevision: "1.24.4"
+    # 3.x is the maintained line (1.24.x is marked deprecated upstream) and is
+    # needed for streamOverHttpEnabled below
+    targetRevision: "3.2.1"
     helm:
       # https://artifacthub.io/packages/helm/grafana-community/tempo
       values: |
         tempo:
+          # Tempo's own jaeger/zipkin/opencensus receivers keep their chart
+          # defaults: the chart's service template dereferences them
+          # unconditionally, so they cannot be removed from here. Only OTLP is
+          # wired up (the collector is the single ingress), the rest is
+          # in-cluster and unused.
+
+          # grafana queries tempo over http; streaming responses avoid
+          # timeouts on large traces (and is what the datasource expects)
+          streamOverHttpEnabled: true
+
+          # no phone home from a classroom
+          reportingEnabled: false
+
+          # keep in step with prometheus (7d) and loki (168h), the 24h chart
+          # default would drop traces before the next course day
+          retention: 168h
+
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
             limits:
               memory: 700Mi
-          persistence:
-            # ephemeral on purpose, see prometheus: no default storageclass on
-            # a fresh laptop cluster, the PVC would stay Pending
-            enabled: false
+
+        persistence:
+          # ephemeral on purpose, see prometheus: no default storageclass on a
+          # fresh laptop cluster, the PVC would stay Pending
+          enabled: false
 
   destination:
     server: https://kubernetes.default.svc

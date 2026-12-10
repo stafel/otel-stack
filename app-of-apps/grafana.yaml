@@ -66,27 +66,76 @@ spec:
         ingress:
           enabled: false
         
-        datasources: # https://grafana.com/docs/grafana/latest/administration/provisioning/#data-sources
+        # Each datasource is wired to the other two, so a student can start at
+        # a metric, jump to the trace that produced it and from there to the
+        # logs of that span. This cross-signal wiring is the reason the stack
+        # ships preconfigured instead of as three empty datasources.
+        # https://grafana.com/docs/grafana/latest/administration/provisioning/#data-sources
+        datasources:
           datasources.yaml:
             apiVersion: 1
             datasources:
+              - name: prometheus
+                type: prometheus
+                uid: prometheus
+                access: proxy
+                url: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local"
+                isDefault: true
+                editable: false
+                jsonData:
+                  # POST keeps long queries out of the url length limit
+                  httpMethod: POST
+                  # matches the scrape/push interval, grafana uses it to pick a
+                  # sane min step for range queries
+                  timeInterval: 15s
+                  # exemplars carry the trace id of the request that produced
+                  # the sample, so a spike in the graph links to its trace
+                  exemplarTraceIdDestinations:
+                    - name: trace_id
+                      datasourceUid: tempo
+
               - name: loki
                 type: loki
                 uid: loki
                 access: proxy
                 url: "http://otelo11y-loki.otelo11y-loki.svc.cluster.local:3100"
+                editable: false
+                jsonData:
+                  # the collector keeps trace_id/span_id as loki structured
+                  # metadata, so this is a label match and not a regex over the
+                  # log line. It renders the trace id as a link into tempo.
+                  derivedFields:
+                    - name: trace_id
+                      matcherType: label
+                      matcherRegex: trace_id
+                      datasourceUid: tempo
+                      url: "$${__value.raw}"
 
               - name: tempo
                 type: tempo
                 uid: tempo
                 access: proxy
                 url: "http://otelo11y-tempo.otelo11y-tempo.svc.cluster.local:3200"
-
-              - name: prometheus
-                type: prometheus
-                uid: prometheus
-                access: proxy
-                url: "http://otelo11y-prometheus-server.otelo11y-prometheus.svc.cluster.local"
+                editable: false
+                jsonData:
+                  # span -> logs of that span, filtered by trace id
+                  tracesToLogsV2:
+                    datasourceUid: loki
+                    spanStartTimeShift: -5m
+                    spanEndTimeShift: 5m
+                    filterByTraceID: true
+                    filterBySpanID: false
+                  # span -> RED metrics of the same service
+                  tracesToMetrics:
+                    datasourceUid: prometheus
+                    spanStartTimeShift: -5m
+                    spanEndTimeShift: 5m
+                    tags:
+                      - key: service.name
+                        value: service_name
+                  # span relationships drawn as a graph in the trace view
+                  nodeGraph:
+                    enabled: true
 
         # File provisioning for alerting: every key below is mounted as a file
         # into /etc/grafana/provisioning/alerting.
