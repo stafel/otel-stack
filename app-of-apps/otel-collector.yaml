@@ -14,12 +14,12 @@ spec:
     chart: opentelemetry-collector
     targetRevision: "0.178.1"
     helm:
-      # https://artifacthub.io/packages/helm/opentelemetry-helm/opentelemetry-collector 
+      # https://artifacthub.io/packages/helm/opentelemetry-helm/opentelemetry-collector
       values: |
         mode: deployment # daemonset to have one on each node to read the logs
         replicaCount: 1 # Put replicas down to have easy way to check the log in argo
         image:
-          repository: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib" # opentelemetry-collector-k8s has no 
+          repository: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib" # opentelemetry-collector-k8s has no
         readinessProbe:
           initialDelaySeconds: 3 # default 1 sec is too low
 
@@ -36,14 +36,13 @@ spec:
 
         config: # https://opentelemetry.io/docs/collector/configuration/#basics
 
-          # No debug exporter: every pipeline below has a real backend, and
-          # the debug exporter at the chart default 'detailed' logs every
-          # record it forwards. For ad-hoc debugging add
+          # No debug exporter in any pipeline: at the chart default
+          # 'detailed' it logs every record it forwards and buries real errors.
+          # For ad-hoc debugging replace the null below with
           #   debug: {verbosity: basic}
-          # here and append it to the exporters list of one pipeline.
+          # and append "debug" to the exporters list of one pipeline.
           exporters:
-            # the chart injects a debug exporter; it is in no pipeline, so it
-            # would only trigger a "not used in any pipeline" warning
+            # the chart injects a debug exporter that no pipeline uses
             debug: null
 
             # OTLP/HTTP needs a scheme and the port of the tempo otlp-http
@@ -113,9 +112,9 @@ spec:
 
           receivers:
             # The chart adds jaeger, zipkin and a self-scrape prometheus
-            # receiver to the rendered config. None of them is in a pipeline,
-            # so they only accept data that is then dropped while the client
-            # gets a happy 2xx. null removes them from the merged values.
+            # receiver to the rendered config, none of them wired into a
+            # pipeline: they would accept data that is then dropped while the
+            # client gets a happy 2xx. null drops them from the merged values.
             jaeger: null
             zipkin: null
             prometheus: null
@@ -173,13 +172,13 @@ spec:
                   - batch
                 exporters:
                   - otlp_http/tempo
-                
+
 
 
   destination:
     server: https://kubernetes.default.svc
     namespace: otelo11y-otel-collector
-  
+
   syncPolicy:
     automated:
       enabled: true

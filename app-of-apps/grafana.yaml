@@ -68,7 +68,7 @@ spec:
         #     - o11y.example.test
         ingress:
           enabled: false
-        
+
         # Each datasource is wired to the other two, so a student can start at
         # a metric, jump to the trace that produced it and from there to the
         # logs of that span. This cross-signal wiring is the reason the stack
